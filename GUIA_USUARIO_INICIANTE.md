@@ -27,6 +27,81 @@ Essas razões também estão documentadas nos comentários e docstrings de
 [`main.py`](main.py), [`olist_agents.py`](olist_agents.py) e
 [`olist_analytics.py`](olist_analytics.py).
 
+## Componentes usados no projeto
+
+| Componente | Onde está | Para que serve |
+| --- | --- | --- |
+| Interface PowerShell | [`main.py`](main.py) | Recebe sua pergunta, caminho do JSON e formato de saída; não exige editar o código. |
+| Contexto de dados Olist | Arquivo JSON fornecido pelo usuário | Contém as tabelas e os registros usados na análise. O programa não lê CSV diretamente. |
+| Tabelas Olist | `customers`, `orders`, `order_items`, `payments`, `order_reviews`, `products`, `sellers`, `geolocation` | Fontes históricas opcionais; cada indicador só é calculado quando tem as tabelas e os campos de que precisa. |
+| Perfilador de indicadores | [`olist_analytics.py`](olist_analytics.py) | Calcula atrasos, avaliações, recompra e qualidade dos dados sem pedir ao modelo para inventar métricas. |
+| Catálogo e regras dos agentes | [`olist_agents.py`](olist_agents.py) | Define objetivos, prompts, dados permitidos, dependências e limites de cada papel. |
+| Orquestrador | `OlistMultiAgent` em [`olist_agents.py`](olist_agents.py) | Planeja as etapas, ativa dependências, executa camadas paralelas e pede a síntese final. |
+| Modelo de linguagem | LangChain `ChatOpenAI`, por meio da API configurada | Interpreta a pergunta, seleciona agentes e produz pareceres estruturados. O modelo padrão é `gpt-4o-mini`. |
+| Contratos de resposta | Modelos Pydantic em [`olist_agents.py`](olist_agents.py) | Padronizam campos como evidência, risco, fonte e recomendação para facilitar revisão e leitura. |
+| Execução paralela | `ThreadPoolExecutor` da biblioteca padrão do Python | Executa especialistas independentes da mesma camada ao mesmo tempo. |
+| Testes | `unittest` e os arquivos [`test_olist_agents.py`](test_olist_agents.py) e [`test_olist_analytics.py`](test_olist_analytics.py) | Verificam seleção, repasses, proteções e cálculos sem chamar a API real. |
+| Revisão humana | Pessoa responsável, fora do sistema | Confere recomendações e aprova qualquer comunicação ou ação externa. |
+
+O fluxo Olist usa Python 3.10+ e módulos padrão como `argparse`, `json`, `datetime` e
+`concurrent.futures`, além de LangChain (`langchain_core` e `langchain_openai`) e
+Pydantic. O arquivo [`requirements.txt`](requirements.txt) também contém dependências
+de outras demonstrações do repositório; busca web e ferramentas matemáticas não são
+chamadas pelo fluxo principal Olist.
+
+## Quem inicia e coordena cada etapa
+
+| Etapa | Quem inicia ou coordena | O que acontece |
+| --- | --- | --- |
+| Pergunta e envio dos dados | Você | Informa a necessidade em linguagem simples e seleciona o JSON de contexto. |
+| Validação da entrada | `main.py` | Confere pergunta, credencial e formato do arquivo antes de chamar o modelo. |
+| Indicadores locais | `OlistMultiAgent` chama `calcular_indicadores` | Mede o que existe nas tabelas primeiro; campos ausentes permanecem “não disponíveis”. |
+| Escolha dos especialistas | Copiloto Executivo / Supervisor | Analisa pergunta, indicadores agregados e mapa dos oito desafios, depois seleciona os papéis pertinentes. |
+| Resolução de dependências | Orquestrador em código | Valida a seleção e monta as camadas. Essa regra determinística impede um handoff antes de seu pré-requisito. |
+| Camada 1 | Voz do Cliente e/ou Logística Preditiva | Se selecionados, começam sem depender de outro especialista e podem rodar em paralelo. |
+| Camada 2 | Orquestrador após receber os pareceres necessários | Atendimento espera Logística; Retenção e Copiloto do Vendedor esperam Voz do Cliente e Logística. |
+| Síntese | Copiloto Executivo | Sempre reúne os indicadores agregados e os pareceres dos especialistas em um briefing. |
+| Exibição e decisão | `main.py`, depois você ou a equipe | Mostra o briefing no terminal ou em JSON; uma pessoa revisa antes de qualquer ação externa. |
+
+O Copiloto Executivo escolhe e sintetiza, mas **não controla diretamente outros
+sistemas**. `OlistMultiAgent` é quem efetivamente ordena as chamadas; os especialistas
+não iniciam campanhas, não enviam mensagens e não alteram pedidos. Se um agente
+depender de outro, o orquestrador executa primeiro o pré-requisito e passa seu parecer
+como contexto.
+
+### Papel de cada agente na execução
+
+| Agente | Quando participa | O que entrega |
+| --- | --- | --- |
+| Copiloto Executivo / Supervisor | Inicia o planejamento depois dos indicadores e sempre volta na síntese final. | Escolhe os especialistas e transforma os pareceres em briefing. |
+| Voz do Cliente | Primeira camada, quando a pergunta envolve avaliações ou experiência. | Causas observadas nos reviews negativos amostrados; não extrapola a amostra para toda a base. |
+| Logística Preditiva | Primeira camada, quando a pergunta envolve entregas, atrasos ou acompanhamento. | Alertas com pedido e evidência disponível; não atribui culpa sem dados. |
+| Atendimento | Depois de Logística, quando o supervisor seleciona atendimento. | Minuta contextualizada; precisa de `order_id` e permanece sem envio. |
+| Retenção | Depois de Voz do Cliente e Logística, quando selecionada. | Sinais de recompra e, se houver consentimento explícito, uma minuta de reengajamento. |
+| Copiloto do Vendedor | Depois de Voz do Cliente e Logística, quando selecionado. | Sugestões de coaching; só compara um vendedor com ao menos 30 pedidos. |
+
+## Fundamentação para o Tech Challenge
+
+- **Cobrir oito desafios com cinco especialistas:** os desafios se sobrepõem. Reutilizar
+  Voz do Cliente, Logística, Atendimento, Retenção e Copiloto do Vendedor evita criar
+  um agente isolado para cada item e permite análises combinadas.
+- **Medir antes de interpretar:** atrasos e outros indicadores são calculados por código
+  a partir dos dados fornecidos. Isso facilita repetir a medição e evita apresentar
+  uma estimativa do modelo como fato.
+- **Usar dependências explícitas:** Atendimento pode aproveitar um alerta logístico;
+  Retenção e Vendedor podem aproveitar avaliações e logística. O sequenciamento mantém
+  a justificativa de cada handoff rastreável.
+- **Limitar dados por função:** cada agente recebe apenas tabelas, identificadores e
+  indicadores relevantes ao seu trabalho. Reviews negativos são amostrados; comparações
+  individuais de vendedor exigem pelo menos 30 pedidos.
+- **Manter supervisão humana:** mensagens de atendimento e reengajamento são minutas,
+  e a análise não substitui decisões de negócio. Consentimento, qualidade da amostra e
+  limites do histórico precisam ser conferidos por uma pessoa.
+- **Não prometer o que os dados não medem:** o conjunto Olist é histórico; não contém
+  custos internos nem contatos reais de atendimento. Relação entre atraso e nota é
+  descritiva, não prova causalidade, e o business case é receita bruta baseada em
+  premissas explícitas.
+
 ## Como o protótipo cobre os oito desafios
 
 | Desafio do Tech Challenge | Agentes que contribuem |
