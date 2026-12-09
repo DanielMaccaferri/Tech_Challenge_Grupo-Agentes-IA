@@ -33,6 +33,7 @@ AgenteId = Literal[
     "copiloto_vendedor",
     "copiloto_executivo",
     "agente_relatorios",
+    "agente_figma",
 ]
 NivelAutonomia = Literal["Sugere", "Age com aprovação humana"]
 Confianca = Literal["alta", "media", "baixa"]
@@ -237,10 +238,35 @@ AGENTE_RELATORIOS = AgentSpec(
     ),
 )
 
+# Este agente prepara um roteiro visual para ser aplicado por uma pessoa no Figma.
+# Ele não chama a API do Figma nem altera arquivos de design.
+AGENTE_FIGMA = AgentSpec(
+    id="agente_figma",
+    nome="Agente de Design para Figma",
+    objetivo="Gerar especificações de telas e um prompt reutilizável no Figma.",
+    problema="Requisitos de produto podem ser difíceis de traduzir em telas consistentes.",
+    usuarios=("Produto", "Design", "Desenvolvimento", "Operações"),
+    beneficio="Acelerar a criação de protótipos com requisitos, estados e acessibilidade explícitos.",
+    tabelas=(),
+    chaves_contexto=("pedido_de_design", "catalogo_de_agentes", "limites_do_projeto"),
+    kpi="Cobertura dos requisitos e revisão do protótipo por pessoas usuárias.",
+    meta_12_meses="Definir após validar os protótipos com as equipes usuárias.",
+    autonomia="Sugere",
+    risco="Um protótipo pode mostrar funcionalidades que ainda não existem no código.",
+    mitigacao="Identificar propostas visuais como protótipos e separar funções existentes das futuras.",
+    prompt=(
+        "Crie uma especificação de interface para ser aplicada manualmente no Figma. "
+        "Descreva telas, conteúdo, componentes, estados, navegação, estilo visual, "
+        "acessibilidade e um prompt final copiável. Diferencie o que já existe no "
+        "projeto do que é apenas proposta visual; não afirme que acessou o Figma."
+    ),
+)
+
 AGENTES: dict[AgenteId, AgentSpec] = {
     **AGENTES_ESPECIALISTAS,
     "copiloto_executivo": COPILOTO_EXECUTIVO,
     "agente_relatorios": AGENTE_RELATORIOS,
+    "agente_figma": AGENTE_FIGMA,
 }
 
 # Esta matriz cobre os oito desafios do guia sem transformar cada desafio em um

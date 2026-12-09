@@ -15,7 +15,7 @@ acesso à chave da API do modelo para executar uma análise com IA.
 
 | Etapa | O que acontece | Por que existe |
 | --- | --- | --- |
-| 1. Consultar os agentes | Mostra quem analisa avaliações, logística, atendimento, retenção e vendedores. | Você entende a cobertura do desafio antes de enviar uma pergunta. |
+| 1. Consultar os agentes | Mostra especialistas, planejamento, relatórios e o agente opcional de design para Figma. | Você entende os papéis disponíveis antes de enviar um pedido. |
 | 2. Preparar os dados | Lê tabelas JSON e valida se cada linha tem formato correto. | Evita descartar dados inválidos silenciosamente. |
 | 3. Calcular indicadores | Mede atrasos, avaliações, recompra e qualidade dos dados localmente. | Cria uma linha de base verificável antes da interpretação do modelo. |
 | 4. Planejar especialistas | O Copiloto Executivo escolhe os agentes relevantes. | Evita chamar todos os agentes para perguntas que não precisam deles. |
@@ -38,6 +38,7 @@ Essas razões também estão documentadas nos comentários e docstrings de
 | Catálogo e regras dos agentes | [`olist_agents.py`](olist_agents.py) | Define objetivos, prompts, dados permitidos, dependências e limites de cada papel. |
 | Orquestrador | `OlistMultiAgent` em [`olist_agents.py`](olist_agents.py) | Planeja as etapas, ativa dependências, executa camadas paralelas e chama o agente de relatórios. |
 | Agente de Relatórios Executivos | `AGENTE_RELATORIOS` em [`olist_agents.py`](olist_agents.py) | Recebe indicadores agregados e pareceres e gera o briefing estruturado. Não exporta Word de 10–20 páginas. |
+| Agente de Design para Figma | `FigmaDesignAgent` em [`figma_agent.py`](figma_agent.py) | Gera proposta de telas, componentes, acessibilidade e prompt para aplicar manualmente no Figma; não usa a API do Figma. |
 | Modelo de linguagem | LangChain `ChatOpenAI`, por meio da API configurada | Executa o planejamento, os pareceres especializados e a geração estruturada do briefing. O modelo padrão é `gpt-4o-mini`. |
 | Contratos de resposta | Modelos Pydantic em [`olist_agents.py`](olist_agents.py) | Padronizam campos como evidência, risco, fonte e recomendação para facilitar revisão e leitura. |
 | Execução paralela | `ThreadPoolExecutor` da biblioteca padrão do Python | Executa especialistas independentes da mesma camada ao mesmo tempo. |
@@ -73,12 +74,16 @@ diretamente outros sistemas, inicia campanhas, envia mensagens ou altera pedidos
 um especialista depender de outro, o orquestrador executa primeiro o pré-requisito e
 passa seu parecer como contexto.
 
+O Agente de Design para Figma é uma opção separada: ele não roda em análises de
+pedidos; gera uma especificação visual e um prompt para copiar manualmente no Figma.
+
 ### Papel de cada agente na execução
 
 | Agente | Quando participa | O que entrega |
 | --- | --- | --- |
 | Copiloto Executivo / Supervisor | Inicia o planejamento depois dos indicadores. | Escolhe os especialistas e justifica a seleção. |
 | Agente de Relatórios Executivos | Depois dos especialistas selecionados e suas dependências. | Gera briefing com fontes, recomendações, riscos e lacunas; não cria documento Word de 10–20 páginas. |
+| Agente de Design para Figma | Somente quando você usa `--figma`. | Produz uma proposta de interface e um prompt para aplicação manual; não acessa nem altera arquivos do Figma. |
 | Voz do Cliente | Primeira camada, quando a pergunta envolve avaliações ou experiência. | Causas observadas nos reviews negativos amostrados; não extrapola a amostra para toda a base. |
 | Logística Preditiva | Primeira camada, quando a pergunta envolve entregas, atrasos ou acompanhamento. | Alertas com pedido e evidência disponível; não atribui culpa sem dados. |
 | Atendimento | Depois de Logística, quando o supervisor seleciona atendimento. | Minuta contextualizada; precisa de `order_id` e permanece sem envio. |
@@ -92,8 +97,8 @@ passa seu parecer como contexto.
   um agente isolado para cada item e permite análises combinadas.
 - **Demonstrar papéis distintos de agentes:** o Copiloto Executivo planeja, cinco
   especialistas analisam domínios diferentes e o Agente de Relatórios estrutura a
-  síntese final. O portfólio tem sete papéis, dos quais cinco são especialistas
-  selecionáveis.
+  síntese final. Há ainda um agente opcional de design para Figma. São oito papéis
+  cadastrados; cinco são especialistas da análise Olist.
 - **Medir antes de interpretar:** atrasos e outros indicadores são calculados por código
   a partir dos dados fornecidos. Isso facilita repetir a medição e evita apresentar
   uma estimativa do modelo como fato.
@@ -115,6 +120,7 @@ passa seu parecer como contexto.
 
 Além dos especialistas listados para cada desafio, o Copiloto Executivo sempre
 planeja a análise e o Agente de Relatórios Executivos sempre gera o briefing.
+O agente Figma é uma ferramenta visual opcional e não participa desses cálculos.
 
 | Desafio do Tech Challenge | Agentes que contribuem |
 | --- | --- |
@@ -214,7 +220,21 @@ Essa configuração vale para a janela atual do PowerShell. Não cole a chave em
 Durante a análise, o contexto fornecido é enviado ao provedor do modelo; anonimize
 identificadores e retire dados pessoais dos comentários antes de prosseguir.
 
-### 4. Faça uma pergunta em linguagem simples
+### 4. Gere uma proposta visual para o Figma (opcional)
+
+O agente usa a descrição e o catálogo de agentes do projeto para gerar telas,
+componentes, interações, acessibilidade e um prompt que você pode copiar no Figma:
+
+```powershell
+.\.venv\Scripts\python.exe .\main.py `
+  --figma "Crie um painel executivo para acompanhar os agentes Olist"
+```
+
+Para receber a especificação como JSON, acrescente `--json`. Esse comando usa a
+variável `OPENAI_API_KEY`, mas não precisa de token do Figma: ele não acessa, cria
+nem altera arquivos no Figma. Você aplica manualmente o prompt gerado.
+
+### 5. Faça uma pergunta em linguagem simples
 
 ```powershell
 .\.venv\Scripts\python.exe .\main.py `

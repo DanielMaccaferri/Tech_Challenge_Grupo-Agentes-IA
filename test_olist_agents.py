@@ -27,7 +27,8 @@ class OlistAgentsTests(unittest.TestCase):
         self.assertEqual(len(AGENTES_ESPECIALISTAS), 5)
         self.assertIn("copiloto_executivo", AGENTES)
         self.assertIn("agente_relatorios", AGENTES)
-        self.assertEqual(len(AGENTES), 7)
+        self.assertIn("agente_figma", AGENTES)
+        self.assertEqual(len(AGENTES), 8)
         self.assertEqual(len(MAPA_DESAFIOS), 8)
         for especialistas in MAPA_DESAFIOS.values():
             self.assertTrue(especialistas)

@@ -22,8 +22,10 @@ resultados com equipes humanas.
 
 ## 2. Mapa de agentes
 
-O fluxo executa cinco especialistas, um Copiloto Executivo que planeja a análise e
-um Agente de Relatórios Executivos que produz a síntese final: sete papéis distintos.
+O catálogo reúne cinco especialistas, um Copiloto Executivo que planeja a análise,
+um Agente de Relatórios Executivos que produz a síntese final e um Agente de Design
+para Figma opcional: oito papéis cadastrados. O agente Figma gera especificação e
+prompt para aplicação manual, sem conexão à API do Figma.
 
 | Agente | Função | Indicadores | Autonomia |
 | --- | --- | --- | --- |
@@ -34,6 +36,7 @@ um Agente de Relatórios Executivos que produz a síntese final: sete papéis di
 | Copiloto do Vendedor | Prepara orientação de desempenho baseada em comparações elegíveis. | Vendedores abaixo do padrão e tempo de postagem. | Sugere. |
 | Copiloto Executivo | Seleciona especialistas e justifica o plano. | Especialistas relevantes por pergunta. | Sugere. |
 | Agente de Relatórios Executivos | Consolida indicadores e pareceres em briefing estruturado. | Fontes citadas e decisões revisadas. | Sugere; revisão humana. |
+| Agente de Design para Figma | Gera especificação visual e prompt para prototipagem manual. | Requisitos cobertos e acessibilidade. | Sugere; não altera arquivos Figma. |
 
 Metas quantitativas de 12 meses ficam condicionadas à linha de base, à qualidade dos
 dados e à validação do piloto. O sistema não deve inventar metas sem evidências.
@@ -75,6 +78,8 @@ flowchart TD
     P --> R
     R --> E[Briefing estruturado: terminal ou JSON]
     E --> H[Revisão humana]
+    U --> FD[Agente de Design para Figma: opcional]
+    FD --> FS[Especificação + prompt<br/>para uso manual no Figma]
     D[(Tabelas Olist fornecidas)] --> P
     G[Governança: dados mínimos, privacidade e limites] -.-> V
     G -.-> R
@@ -90,6 +95,9 @@ flowchart TD
 6. Passar somente contexto autorizado e pareceres relevantes entre agentes.
 7. Pedir ao Agente de Relatórios o briefing estruturado com evidências, limitações e decisões pendentes.
 8. Submeter recomendações e minutas à revisão humana.
+
+O agente Figma roda separadamente sob demanda para elaborar uma proposta visual; ele
+não participa da análise de pedidos nem acessa a API do Figma.
 
 Atendimento pode receber um parecer logístico. Retenção e Copiloto do Vendedor podem
 receber contexto de Voz do Cliente e Logística. O Agente de Relatórios recebe

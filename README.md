@@ -18,13 +18,14 @@ pedidos.
 
 ## Mapa de agentes
 
-O fluxo executa sete papéis de agente: cinco especialistas, o Copiloto Executivo
-(planejamento) e o Agente de Relatórios Executivos (síntese final). Assim, há mais de
-três agentes distintos; o supervisor seleciona os especialistas pertinentes e o
-agente de relatórios é chamado ao final de toda análise. O mapa completo (objetivo,
-problema, usuários, benefício, KPI, meta de 12 meses, autonomia, risco e mitigação)
-está em `olist_agents.py` e pode ser exibido com `--listar-agentes`. Metas
-quantitativas são definidas após baseline e validação, não inventadas sem dados.
+O portfólio lista oito papéis: cinco especialistas, o Copiloto Executivo
+(planejamento), o Agente de Relatórios Executivos (síntese final) e um Agente de
+Design para Figma. Os sete primeiros participam do fluxo de análise; o agente Figma
+é opcional e gera uma especificação visual e um prompt para aplicação manual. O
+supervisor seleciona os especialistas pertinentes e o agente de relatórios é chamado
+ao final de toda análise. O mapa de papéis está em `olist_agents.py` e pode ser
+exibido com `--listar-agentes`. Metas quantitativas são definidas após baseline e
+validação, não inventadas sem dados.
 
 | Agente | Responsabilidade | KPI observado/proposto | Autonomia |
 | --- | --- | --- | --- |
@@ -35,13 +36,19 @@ quantitativas são definidas após baseline e validação, não inventadas sem d
 | Copiloto do Vendedor | Criar boletim de coaching com comparação de categoria | Vendedores abaixo do padrão; tempo de postagem | Sugere |
 | Copiloto Executivo / Orquestrador | Selecionar especialistas e justificar o plano | Especialistas relevantes por pergunta | Sugere |
 | Agente de Relatórios Executivos | Consolidar indicadores e pareceres em briefing estruturado | Fontes citadas e decisões revisadas | Sugere; revisão humana |
+| Agente de Design para Figma | Propor telas, componentes e prompt de prototipagem | Requisitos cobertos e acessibilidade | Sugere; aplicação manual |
 
-O agente não atribui churn com janela insuficiente, não recomenda contato sem
-consentimento/oferta aprovada, não compara vendedores com menos de 30 pedidos e não
-atribui atraso a vendedor ou transportadora sem evidência.
+Retenção não rotula churn com janela insuficiente nem prepara contato sem
+consentimento e oferta aprovada. O Copiloto do Vendedor não compara vendedores com
+menos de 30 pedidos, e Logística não atribui atraso a vendedor ou transportadora sem
+evidência.
 
 O Agente de Relatórios gera um briefing estruturado para terminal ou JSON. Ainda não
 formata nem exporta um documento Word de 10–20 páginas.
+
+O Agente de Design para Figma roda com `--figma`, usando o modelo configurado para
+produzir uma especificação e um prompt copiável. Ele não acessa a API do Figma nem
+cria ou altera arquivos de design.
 
 ## Cobertura dos oito desafios
 
@@ -81,6 +88,8 @@ flowchart TD
     P --> R
     R --> E[Briefing estruturado: terminal ou JSON]
     E --> H[Revisão humana]
+    U --> FD[Agente de Design para Figma: opcional]
+    FD --> FS[Especificação + prompt<br/>para uso manual no Figma]
     D[(customers, orders, order_items, payments,<br/>order_reviews, products, sellers, geolocation)] --> P
     D --> S
     G[Governança: dados mínimos, amostra,<br/>LGPD, limites de autonomia] -.-> V
@@ -96,6 +105,10 @@ expandir dependências → executar especialistas independentes em paralelo por 
 sinais de Logística; Retenção e Copiloto do Vendedor recebem pareceres de Voz do
 Cliente e Logística. O agente de relatórios recebe os pareceres e indicadores
 agregados, não a base bruta completa.
+
+Para criar uma proposta visual separada, use `--figma "Descreva as telas desejadas"`.
+Esse comando gera conteúdo para aplicação manual no Figma e não participa da análise
+de pedidos.
 
 O motivo de cada etapa, o que o usuário precisa fornecer e como interpretar os
 resultados estão descritos no [`GUIA_USUARIO_INICIANTE.md`](GUIA_USUARIO_INICIANTE.md).
@@ -194,7 +207,11 @@ $env:OPENAI_API_KEY = "sua-chave"
 .\.venv\Scripts\python.exe main.py --listar-agentes
 .\.venv\Scripts\python.exe main.py --pergunta "Quais pedidos entregues atrasaram?" --contexto dados.json
 .\.venv\Scripts\python.exe main.py --pergunta "Resuma os motivos das notas baixas" --contexto dados.json --json
+.\.venv\Scripts\python.exe main.py --figma "Crie um painel executivo para acompanhar os agentes Olist"
 ```
+
+`--figma` gera uma especificação e um prompt para copiar manualmente no Figma. Requer
+`OPENAI_API_KEY`, mas não requer token nem conexão com a API do Figma.
 
 Use Python 3.10+ e as dependências já listadas em `requirements.txt`. Antes de enviar
 dados ao provedor do modelo, anonimize identificadores, remova dados pessoais dos

@@ -45,6 +45,8 @@ flowchart TD
 
     R --> O["Briefing estruturado<br/>terminal ou JSON"]
     O --> H["Revisão humana<br/>antes de qualquer ação externa"]
+    U --> FD["Agente de Design para Figma<br/>opcional via --figma"]
+    FD --> FS["Especificação + prompt<br/>aplicados manualmente no Figma"]
 
     G["Governança<br/>dados mínimos · amostragem<br/>consentimento · limites de autonomia"] -.-> V
     G -.-> F
@@ -62,6 +64,8 @@ flowchart TD
   relevantes, não a base completa.
 - O Copiloto Executivo planeja a seleção; o Agente de Relatórios recebe os resultados
   e gera o briefing final em toda análise.
+- O Agente de Design para Figma é um fluxo opcional, separado da análise de pedidos;
+  gera uma especificação e não acessa a API nem altera um arquivo Figma.
 - A saída é um briefing ou JSON. O protótipo não envia mensagens nem altera dados
   da Olist; minutas e recomendações permanecem sujeitas à revisão humana. A exportação
   para Word de 10–20 páginas ainda não está implementada.

@@ -1,8 +1,8 @@
-"""Interface simples para executar a análise multiagente da Olist.
+"""Interface para análise multiagente da Olist e especificações visuais para Figma.
 
 O caminho é: escolher uma pergunta, ler o contexto JSON, executar os agentes e
-mostrar o briefing. A listagem de agentes é independente da API para facilitar
-uma primeira exploração por quem ainda não configurou o modelo.
+mostrar o briefing; ou pedir uma proposta de design para aplicar manualmente no
+Figma. A listagem de agentes funciona sem configurar a API do modelo.
 """
 
 import argparse
@@ -13,7 +13,13 @@ from typing import Any, Sequence
 
 from langchain_openai import ChatOpenAI
 
-from olist_agents import AGENTES, MAPA_DESAFIOS, OlistMultiAgent, ResultadoExecucao
+from figma_agent import EspecificacaoFigma, FigmaDesignAgent
+from olist_agents import (
+    AGENTES,
+    MAPA_DESAFIOS,
+    OlistMultiAgent,
+    ResultadoExecucao,
+)
 
 
 def _carregar_contexto(caminho: Path | None) -> dict[str, Any]:
@@ -133,15 +139,53 @@ def _imprimir_resultado(resultado: ResultadoExecucao) -> None:
             print(f"  Boletim (não enviado): {parecer.boletim_vendedor}")
 
 
+def _imprimir_especificacao_figma(especificacao: EspecificacaoFigma) -> None:
+    """Exibe a proposta visual e o prompt que a pessoa copiará para o Figma."""
+    print("ESPECIFICAÇÃO PARA PROTÓTIPO NO FIGMA")
+    print(f"\nObjetivo: {especificacao.objetivo}")
+    print(f"Público-alvo: {', '.join(especificacao.publico_alvo)}")
+
+    for tela in especificacao.telas:
+        print(f"\nTELA: {tela.nome}")
+        print(f"Objetivo: {tela.objetivo}")
+        print(f"Componentes: {', '.join(tela.componentes)}")
+        if tela.interacoes:
+            print(f"Interações: {', '.join(tela.interacoes)}")
+
+    for titulo, itens in (
+        ("FLUXO PRINCIPAL", especificacao.fluxo_principal),
+        ("COMPONENTES COMPARTILHADOS", especificacao.componentes_compartilhados),
+        ("DIRETRIZES VISUAIS", especificacao.diretrizes_visuais),
+        ("ACESSIBILIDADE", especificacao.acessibilidade),
+        ("LIMITAÇÕES", especificacao.limitacoes),
+    ):
+        if itens:
+            print(f"\n{titulo}")
+            for item in itens:
+                print(f"- {item}")
+
+    print("\nPROMPT PARA COPIAR NO FIGMA")
+    print(especificacao.prompt_para_figma)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Recebe as opções do usuário e coordena a execução, sem alterar dados Olist."""
     # CLI separa descoberta de papéis da execução que exige modelo e credencial.
     parser = argparse.ArgumentParser(
         description="Orquestrador multiagente para o caso Olist."
     )
-    parser.add_argument(
+    modo = parser.add_mutually_exclusive_group()
+    modo.add_argument(
         "--pergunta",
         help="Pergunta em linguagem simples, por exemplo: quais pedidos atrasaram?",
+    )
+    modo.add_argument(
+        "--figma",
+        metavar="PEDIDO",
+        help=(
+            "Gera uma especificação de telas e um prompt para uso manual no Figma; "
+            "não acessa a API do Figma."
+        ),
     )
     parser.add_argument(
         "--contexto",
@@ -153,7 +197,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="gpt-4o-mini",
         help="Modelo compatível com a API OpenAI (padrão: gpt-4o-mini).",
     )
-    parser.add_argument(
+    modo.add_argument(
         "--listar-agentes",
         action="store_true",
         help="Exibe os agentes disponíveis sem chamar a API.",
@@ -169,6 +213,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Este caminho não cria cliente de IA: qualquer pessoa pode consultar
         # os papéis e a cobertura do desafio sem configurar uma chave.
         _imprimir_agentes()
+        return 0
+
+    if args.figma is not None:
+        if args.contexto is not None:
+            parser.error("--contexto não é usado com --figma.")
+        if not args.figma.strip():
+            parser.error("Descreva a interface desejada após --figma.")
+        if not os.getenv("OPENAI_API_KEY"):
+            parser.error("Configure a variável de ambiente OPENAI_API_KEY.")
+
+        agente_figma = FigmaDesignAgent(
+            ChatOpenAI(model=args.modelo, temperature=0)
+        )
+        especificacao = agente_figma.gerar_especificacao(args.figma)
+        if args.json:
+            print(
+                json.dumps(
+                    especificacao.model_dump(),
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            _imprimir_especificacao_figma(especificacao)
         return 0
 
     # Falhar cedo explica o próximo passo ao usuário e evita uma chamada de API

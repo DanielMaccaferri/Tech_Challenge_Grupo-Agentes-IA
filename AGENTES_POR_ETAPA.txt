@@ -4,9 +4,11 @@ LISTA DE AGENTES POR ETAPA — OLIST MULTIAGENTE
 FINALIDADE
 ----------
 Este arquivo mostra quem inicia, quem coordena e quais agentes participam de cada
-etapa do fluxo. O projeto tem sete papéis de agente: cinco especialistas, o
-Copiloto Executivo e o Agente de Relatórios. O supervisor escolhe os especialistas
-conforme a pergunta; portanto, nem todos rodam em toda análise.
+etapa do fluxo. O catálogo tem oito papéis: cinco especialistas, o Copiloto
+Executivo, o Agente de Relatórios e o Agente de Design para Figma. Os sete primeiros
+compõem a análise Olist; o agente Figma é uma opção separada para preparar protótipos.
+O supervisor escolhe os especialistas conforme a pergunta; portanto, nem todos rodam
+em toda análise.
 
 
 FLUXO GERAL
@@ -62,6 +64,15 @@ FLUXO GERAL
    recomendações antes de qualquer ação externa. O protótipo não envia mensagens,
    não cria campanhas e não altera pedidos.
 
+FLUXO OPCIONAL DE DESIGN PARA FIGMA
+-----------------------------------
+Inicia: usuário com a opção --figma.
+Agente: FigmaDesignAgent em figma_agent.py.
+Entrada: descrição da interface desejada e catálogo público dos agentes/desafios.
+Saída: especificação estruturada de telas, componentes, interações, acessibilidade
+       e um prompt copiável para aplicar manualmente no Figma.
+Limite: não conecta à API do Figma nem cria ou edita arquivos de design.
+
 
 AGENTES E RESPONSABILIDADES
 ---------------------------
@@ -74,6 +85,10 @@ Agente de Relatórios Executivos
   Recebe indicadores agregados e pareceres dos especialistas. Redige o briefing
   final com evidências, recomendações, limitações e decisões pendentes. É chamado
   após os especialistas em toda análise e exige revisão humana.
+
+Agente de Design para Figma
+  Atua somente quando solicitado com --figma. Prepara uma proposta visual com base
+  no catálogo atual do projeto, mas não lê nem altera arquivos no Figma.
 
 Voz do Cliente
   Identifica temas nos comentários e avaliações. É especialista de primeira camada;
@@ -111,6 +126,8 @@ Apoio à tomada de decisão       Copiloto Executivo e especialistas relevantes
 Escalabilidade operacional      Atendimento, Logística, Retenção, Copiloto do Vendedor
 
 Em todos os desafios, o Agente de Relatórios Executivos também gera o briefing final.
+O Agente de Design para Figma não participa da análise de dados; é usado apenas para
+preparar propostas visuais.
 
 PRÉ-REQUISITOS AUTOMÁTICOS NAS PERGUNTAS ACIMA
 ----------------------------------------------
@@ -126,7 +143,8 @@ POR QUE O FLUXO FOI IMPLEMENTADO ASSIM
 
 - Os oito desafios compartilham problemas de experiência, entrega, avaliação,
   atendimento e retenção. Cinco especialistas reutilizáveis cobrem esses domínios;
-  o Copiloto Executivo planeja e o Agente de Relatórios sintetiza.
+  o Copiloto Executivo planeja e o Agente de Relatórios sintetiza. O agente Figma é
+  uma ferramenta opcional para traduzir requisitos em protótipos visuais.
 - Indicadores locais vêm antes da interpretação do modelo para manter uma linha de
   base repetível e separar cálculo de opinião.
 - Dependências explícitas preservam a ordem lógica dos repasses: Atendimento usa
@@ -147,4 +165,5 @@ ONDE ESTÁ IMPLEMENTADO
 - olist_analytics.py: validação das tabelas e cálculo dos indicadores.
 - olist_agents.py: seleção, dependências, contextos e execução dos agentes.
 - AGENTE_RELATORIOS em olist_agents.py: geração do briefing estruturado final.
+- AGENTE_FIGMA em olist_agents.py e FigmaDesignAgent em figma_agent.py: especificação para prototipagem manual.
 - GUIA_USUARIO_INICIANTE.md: instruções de uso em linguagem simples.
