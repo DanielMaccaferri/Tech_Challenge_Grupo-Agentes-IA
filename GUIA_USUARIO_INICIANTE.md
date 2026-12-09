@@ -20,7 +20,7 @@ acesso à chave da API do modelo para executar uma análise com IA.
 | 3. Calcular indicadores | Mede atrasos, avaliações, recompra e qualidade dos dados localmente. | Cria uma linha de base verificável antes da interpretação do modelo. |
 | 4. Planejar especialistas | O Copiloto Executivo escolhe os agentes relevantes. | Evita chamar todos os agentes para perguntas que não precisam deles. |
 | 5. Fazer os repasses | Ativa pré-requisitos e passa apenas os dados necessários a cada especialista. | Mantém o efeito cascata e reduz exposição de dados. |
-| 6. Montar o briefing | Reúne conclusões, fontes, riscos e lacunas. | Ajuda a diretoria a distinguir evidências de hipóteses. |
+| 6. Gerar o briefing | O Agente de Relatórios reúne conclusões, fontes, riscos e lacunas. | Ajuda a diretoria a distinguir evidências de hipóteses. |
 | 7. Revisar | Uma pessoa aprova qualquer ação ou comunicação externa. | O protótipo não envia mensagens nem altera pedidos. |
 
 Essas razões também estão documentadas nos comentários e docstrings de
@@ -36,8 +36,9 @@ Essas razões também estão documentadas nos comentários e docstrings de
 | Tabelas Olist | `customers`, `orders`, `order_items`, `payments`, `order_reviews`, `products`, `sellers`, `geolocation` | Fontes históricas opcionais; cada indicador só é calculado quando tem as tabelas e os campos de que precisa. |
 | Perfilador de indicadores | [`olist_analytics.py`](olist_analytics.py) | Calcula atrasos, avaliações, recompra e qualidade dos dados sem pedir ao modelo para inventar métricas. |
 | Catálogo e regras dos agentes | [`olist_agents.py`](olist_agents.py) | Define objetivos, prompts, dados permitidos, dependências e limites de cada papel. |
-| Orquestrador | `OlistMultiAgent` em [`olist_agents.py`](olist_agents.py) | Planeja as etapas, ativa dependências, executa camadas paralelas e pede a síntese final. |
-| Modelo de linguagem | LangChain `ChatOpenAI`, por meio da API configurada | Interpreta a pergunta, seleciona agentes e produz pareceres estruturados. O modelo padrão é `gpt-4o-mini`. |
+| Orquestrador | `OlistMultiAgent` em [`olist_agents.py`](olist_agents.py) | Planeja as etapas, ativa dependências, executa camadas paralelas e chama o agente de relatórios. |
+| Agente de Relatórios Executivos | `AGENTE_RELATORIOS` em [`olist_agents.py`](olist_agents.py) | Recebe indicadores agregados e pareceres e gera o briefing estruturado. Não exporta Word de 10–20 páginas. |
+| Modelo de linguagem | LangChain `ChatOpenAI`, por meio da API configurada | Executa o planejamento, os pareceres especializados e a geração estruturada do briefing. O modelo padrão é `gpt-4o-mini`. |
 | Contratos de resposta | Modelos Pydantic em [`olist_agents.py`](olist_agents.py) | Padronizam campos como evidência, risco, fonte e recomendação para facilitar revisão e leitura. |
 | Execução paralela | `ThreadPoolExecutor` da biblioteca padrão do Python | Executa especialistas independentes da mesma camada ao mesmo tempo. |
 | Testes | `unittest` e os arquivos [`test_olist_agents.py`](test_olist_agents.py) e [`test_olist_analytics.py`](test_olist_analytics.py) | Verificam seleção, repasses, proteções e cálculos sem chamar a API real. |
@@ -63,20 +64,21 @@ Para uma versão em texto simples, fácil de consultar ou compartilhar, abra
 | Resolução de dependências | Orquestrador em código | Valida a seleção e monta as camadas. Essa regra determinística impede um handoff antes de seu pré-requisito. |
 | Camada 1 | Voz do Cliente e/ou Logística Preditiva | Se selecionados, começam sem depender de outro especialista e podem rodar em paralelo. |
 | Camada 2 | Orquestrador após receber os pareceres necessários | Atendimento espera Logística; Retenção e Copiloto do Vendedor esperam Voz do Cliente e Logística. |
-| Síntese | Copiloto Executivo | Sempre reúne os indicadores agregados e os pareceres dos especialistas em um briefing. |
+| Geração do briefing | Agente de Relatórios Executivos | Sempre reúne indicadores agregados e pareceres dos especialistas; produz saída estruturada para terminal ou JSON. |
 | Exibição e decisão | `main.py`, depois você ou a equipe | Mostra o briefing no terminal ou em JSON; uma pessoa revisa antes de qualquer ação externa. |
 
-O Copiloto Executivo escolhe e sintetiza, mas **não controla diretamente outros
-sistemas**. `OlistMultiAgent` é quem efetivamente ordena as chamadas; os especialistas
-não iniciam campanhas, não enviam mensagens e não alteram pedidos. Se um agente
-depender de outro, o orquestrador executa primeiro o pré-requisito e passa seu parecer
-como contexto.
+O Copiloto Executivo planeja, e o Agente de Relatórios produz a síntese final.
+`OlistMultiAgent` é quem efetivamente ordena as chamadas; nenhum agente controla
+diretamente outros sistemas, inicia campanhas, envia mensagens ou altera pedidos. Se
+um especialista depender de outro, o orquestrador executa primeiro o pré-requisito e
+passa seu parecer como contexto.
 
 ### Papel de cada agente na execução
 
 | Agente | Quando participa | O que entrega |
 | --- | --- | --- |
-| Copiloto Executivo / Supervisor | Inicia o planejamento depois dos indicadores e sempre volta na síntese final. | Escolhe os especialistas e transforma os pareceres em briefing. |
+| Copiloto Executivo / Supervisor | Inicia o planejamento depois dos indicadores. | Escolhe os especialistas e justifica a seleção. |
+| Agente de Relatórios Executivos | Depois dos especialistas selecionados e suas dependências. | Gera briefing com fontes, recomendações, riscos e lacunas; não cria documento Word de 10–20 páginas. |
 | Voz do Cliente | Primeira camada, quando a pergunta envolve avaliações ou experiência. | Causas observadas nos reviews negativos amostrados; não extrapola a amostra para toda a base. |
 | Logística Preditiva | Primeira camada, quando a pergunta envolve entregas, atrasos ou acompanhamento. | Alertas com pedido e evidência disponível; não atribui culpa sem dados. |
 | Atendimento | Depois de Logística, quando o supervisor seleciona atendimento. | Minuta contextualizada; precisa de `order_id` e permanece sem envio. |
@@ -88,6 +90,10 @@ como contexto.
 - **Cobrir oito desafios com cinco especialistas:** os desafios se sobrepõem. Reutilizar
   Voz do Cliente, Logística, Atendimento, Retenção e Copiloto do Vendedor evita criar
   um agente isolado para cada item e permite análises combinadas.
+- **Demonstrar papéis distintos de agentes:** o Copiloto Executivo planeja, cinco
+  especialistas analisam domínios diferentes e o Agente de Relatórios estrutura a
+  síntese final. O portfólio tem sete papéis, dos quais cinco são especialistas
+  selecionáveis.
 - **Medir antes de interpretar:** atrasos e outros indicadores são calculados por código
   a partir dos dados fornecidos. Isso facilita repetir a medição e evita apresentar
   uma estimativa do modelo como fato.
@@ -106,6 +112,9 @@ como contexto.
   premissas explícitas.
 
 ## Como o protótipo cobre os oito desafios
+
+Além dos especialistas listados para cada desafio, o Copiloto Executivo sempre
+planeja a análise e o Agente de Relatórios Executivos sempre gera o briefing.
 
 | Desafio do Tech Challenge | Agentes que contribuem |
 | --- | --- |

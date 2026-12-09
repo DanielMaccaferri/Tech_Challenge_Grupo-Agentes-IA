@@ -23,9 +23,11 @@ from olist_agents import (
 
 
 class OlistAgentsTests(unittest.TestCase):
-    def test_portfolio_covers_eight_challenges_with_six_roles(self) -> None:
+    def test_portfolio_covers_eight_challenges_and_includes_report_agent(self) -> None:
         self.assertEqual(len(AGENTES_ESPECIALISTAS), 5)
         self.assertIn("copiloto_executivo", AGENTES)
+        self.assertIn("agente_relatorios", AGENTES)
+        self.assertEqual(len(AGENTES), 7)
         self.assertEqual(len(MAPA_DESAFIOS), 8)
         for especialistas in MAPA_DESAFIOS.values():
             self.assertTrue(especialistas)
@@ -121,6 +123,7 @@ class OlistAgentsTests(unittest.TestCase):
 
     def test_orchestrator_executes_cascade_and_synthesizes_cited_findings(self) -> None:
         dados_recebidos: dict[str, dict[str, object]] = {}
+        chamadas_relatorio: list[tuple[str, str]] = []
         lock = Lock()
 
         def fake_structured_output(schema: type[BaseModel]) -> object:
@@ -165,6 +168,9 @@ class OlistAgentsTests(unittest.TestCase):
                             ),
                         )
                     if schema is RespostaExecutiva:
+                        chamadas_relatorio.append(
+                            (str(messages[0].content), str(messages[1].content))
+                        )
                         return RespostaExecutiva(
                             resumo_executivo="Atrasos devem ser analisados antes do contato.",
                         )
@@ -207,13 +213,20 @@ class OlistAgentsTests(unittest.TestCase):
         self.assertEqual(
             resultado.plano.agentes_executados,
             [
+                "copiloto_executivo",
                 "voz_cliente",
                 "logistica",
                 "atendimento",
                 "retencao",
-                "copiloto_executivo",
+                "agente_relatorios",
             ],
         )
+        self.assertEqual(len(chamadas_relatorio), 1)
+        self.assertIn(
+            "PAPEL: Agente de Relatórios Executivos.",
+            chamadas_relatorio[0][0],
+        )
+        self.assertIn("Pareceres com origem", chamadas_relatorio[0][1])
         self.assertIn(
             "logistica",
             dados_recebidos["atendimento"]["saidas_das_dependencias"],

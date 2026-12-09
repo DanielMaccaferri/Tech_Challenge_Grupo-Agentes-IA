@@ -32,6 +32,7 @@ AgenteId = Literal[
     "retencao",
     "copiloto_vendedor",
     "copiloto_executivo",
+    "agente_relatorios",
 ]
 NivelAutonomia = Literal["Sugere", "Age com aprovação humana"]
 Confianca = Literal["alta", "media", "baixa"]
@@ -65,7 +66,7 @@ class AgentSpec:
 
 
 # O mapa mantém uma tese única e liga cada dor do enunciado aos especialistas
-# responsáveis; o Copiloto Executivo sempre consolida a decisão ao final.
+# responsáveis; os papéis de planejamento e relatório participam de toda análise.
 AGENTES_ESPECIALISTAS: dict[EspecialistaId, AgentSpec] = {
     "voz_cliente": AgentSpec(
         id="voz_cliente",
@@ -187,37 +188,63 @@ AGENTES_ESPECIALISTAS: dict[EspecialistaId, AgentSpec] = {
     ),
 }
 
-# O supervisor/briefing é um papel explícito, não um sexto agente especialista:
-# planeja o fluxo, reúne indicadores e entrega a síntese para a diretoria.
+# O supervisor planeja o fluxo, sem se confundir com a execução dos especialistas.
 COPILOTO_EXECUTIVO = AgentSpec(
     id="copiloto_executivo",
     nome="Copiloto Executivo / Orquestrador",
-    objetivo="Planejar especialistas e consolidar um briefing para decisão da diretoria.",
+    objetivo="Selecionar os especialistas pertinentes e justificar o plano de análise.",
     problema="Decisões dependem de análises fragmentadas e números sem fonte clara.",
     usuarios=("Diretoria", "Gerentes", "Lideranças de Operações"),
-    beneficio="Reduzir o tempo de análise mantendo rastreabilidade das evidências.",
+    beneficio="Direcionar cada pergunta aos especialistas relevantes.",
     tabelas=(),
-    chaves_contexto=("painel", "decisoes_pendentes"),
-    kpi="Tempo até decisão e uso semanal do briefing.",
-    meta_12_meses="Definir após piloto e medição de adoção pela liderança.",
+    chaves_contexto=("pergunta", "indicadores_agregados", "mapa_dos_desafios"),
+    kpi="Aderência entre a pergunta e os especialistas selecionados.",
+    meta_12_meses="Definir após revisar planos selecionados durante o piloto.",
     autonomia="Sugere",
-    risco="Número inventado, conflito entre agentes ou premissa apresentada como fato.",
-    mitigacao="Citar fonte e amostra; declarar dados ausentes e submeter a decisão a humanos.",
+    risco="Omitir um domínio necessário ou selecionar especialistas irrelevantes.",
+    mitigacao="Justificar a seleção com a pergunta e o mapa de desafios; validar IDs e dependências.",
     prompt=(
-        "Produza um briefing conciso. Apresente até três manchetes com indicador, "
-        "valor e fonte se disponíveis; resuma o que piorou e a recomendação; exponha "
-        "uma decisão com até duas opções e prós/contras quando houver evidência. "
-        "Se faltar base ou período de comparação, escreva 'não disponível'."
+        "Selecione somente especialistas do portfólio que sejam relevantes para a "
+        "pergunta e explique a seleção. Inclua os domínios necessários em perguntas "
+        "transversais. Não produza resultados nem invente contexto: os especialistas "
+        "farão a análise e o Agente de Relatórios produzirá o briefing."
+    ),
+)
+
+# Um agente separado redige o briefing após receber os indicadores e pareceres.
+# Ele não escolhe especialistas nem recebe a base bruta completa.
+AGENTE_RELATORIOS = AgentSpec(
+    id="agente_relatorios",
+    nome="Agente de Relatórios Executivos",
+    objetivo="Transformar indicadores e pareceres em um relatório rastreável para decisão.",
+    problema="Resultados de especialistas podem ficar fragmentados e difíceis de revisar.",
+    usuarios=("Diretoria", "Gerentes", "Lideranças de Operações"),
+    beneficio="Apresentar achados, fontes, riscos e decisões em uma estrutura consistente.",
+    tabelas=(),
+    chaves_contexto=("indicadores_agregados", "pareceres_dos_especialistas"),
+    kpi="Completude das fontes e decisões revisadas por humanos.",
+    meta_12_meses="Definir após validar o formato do relatório com as equipes usuárias.",
+    autonomia="Sugere",
+    risco="O relatório pode omitir ressalvas ou apresentar uma hipótese como fato.",
+    mitigacao="Exigir fontes recebidas, declarar lacunas e manter revisão humana.",
+    prompt=(
+        "Redija o briefing executivo usando exclusivamente os indicadores e pareceres "
+        "recebidos. Organize resumo, manchetes com fonte, pioras observadas, "
+        "recomendações, decisão pendente com opções, riscos, limitações e dados "
+        "faltantes. Separe fatos de hipóteses, não invente valores e indique "
+        "'não disponível' quando faltar evidência. O resultado é uma minuta para "
+        "revisão humana, não uma decisão nem uma ação externa."
     ),
 )
 
 AGENTES: dict[AgenteId, AgentSpec] = {
     **AGENTES_ESPECIALISTAS,
     "copiloto_executivo": COPILOTO_EXECUTIVO,
+    "agente_relatorios": AGENTE_RELATORIOS,
 }
 
 # Esta matriz cobre os oito desafios do guia sem transformar cada desafio em um
-# agente separado. O orquestrador participa de toda síntese executiva.
+# agente separado. Planejamento e geração do relatório são etapas fixas do fluxo.
 MAPA_DESAFIOS: dict[str, tuple[EspecialistaId, ...]] = {
     "experiencia_do_cliente": ("voz_cliente", "atendimento", "logistica"),
     "eficiencia_logistica": ("logistica", "copiloto_vendedor"),
@@ -703,8 +730,8 @@ class OlistMultiAgent:
         """Executa a jornada completa de uma pergunta de negócio.
 
         Cada etapa tem um motivo para o Tech Challenge: medir antes de interpretar,
-        escolher os especialistas certos, aplicar dependências e encerrar com uma
-        síntese rastreável que continua sujeita à revisão humana.
+        escolher os especialistas certos, aplicar dependências e pedir a um agente
+        de relatórios uma síntese rastreável, sujeita à revisão humana.
         """
         pergunta = pergunta.strip()
         if not pergunta:
@@ -743,15 +770,19 @@ class OlistMultiAgent:
                 for agente_id in camada:
                     pareceres[agente_id] = tarefas[agente_id].result()
 
-        # O Copiloto Executivo recebe apenas indicadores agregados e pareceres,
-        # nunca a base bruta completa, e devolve uma síntese para revisão humana.
-        resposta = self._sintetizar(pergunta, indicadores, pareceres)
+        # O agente de relatórios recebe indicadores agregados e pareceres, nunca
+        # a base bruta completa, e produz o briefing que será revisado por humanos.
+        resposta = self._gerar_relatorio(pergunta, indicadores, pareceres)
         dependencias_ativadas = [
             agente_id for agente_id in executados if agente_id not in solicitados
         ]
         plano = PlanoDeExecucao(
             agentes_solicitados=solicitados,
-            agentes_executados=[*executados, "copiloto_executivo"],
+            agentes_executados=[
+                "copiloto_executivo",
+                *executados,
+                "agente_relatorios",
+            ],
             dependencias_ativadas=dependencias_ativadas,
             camadas=camadas,
             justificativa=plano_supervisor.justificativa,
@@ -786,8 +817,8 @@ class OlistMultiAgent:
             f"Você é {COPILOTO_EXECUTIVO.nome}. {COPILOTO_EXECUTIVO.prompt} "
             "Nesta etapa, selecione os especialistas relevantes para a pergunta. "
             "Selecione todos os domínios necessários para perguntas transversais; "
-            "as dependências serão ativadas automaticamente. Não selecione o próprio "
-            "Copiloto Executivo como especialista. Não invente contexto."
+            "as dependências serão ativadas automaticamente. Não selecione o Copiloto "
+            "Executivo nem o Agente de Relatórios como especialista. Não invente contexto."
         )
         return self.modelo.with_structured_output(PlanoDoSupervisor).invoke(
             [
@@ -908,13 +939,13 @@ class OlistMultiAgent:
         atualizacoes["dados_faltantes"] = list(dict.fromkeys(lacunas))
         return parecer.model_copy(update=atualizacoes)
 
-    def _sintetizar(
+    def _gerar_relatorio(
         self,
         pergunta: str,
         indicadores: dict[str, object],
         pareceres: dict[EspecialistaId, ParecerAgente],
     ) -> RespostaExecutiva:
-        """Consolida resultados sem reabrir os dados brutos para o supervisor."""
+        """Gera o relatório estruturado sem reabrir a base bruta."""
         fontes = {
             agente_id: {
                 "nome": AGENTES_ESPECIALISTAS[agente_id].nome,
@@ -923,11 +954,11 @@ class OlistMultiAgent:
             for agente_id, parecer in pareceres.items()
         }
         instrucao = (
-            f"PAPEL: {COPILOTO_EXECUTIVO.nome}.\n"
-            f"a) OBJETIVO: {COPILOTO_EXECUTIVO.objetivo}\n"
+            f"PAPEL: {AGENTE_RELATORIOS.nome}.\n"
+            f"a) OBJETIVO: {AGENTE_RELATORIOS.objetivo}\n"
             "b) CONTEXTO: indicadores agregados, cobertura do dataset e saídas "
             "dos especialistas.\n"
-            f"c) INSTRUÇÃO PRINCIPAL: {COPILOTO_EXECUTIVO.prompt}\n"
+            f"c) INSTRUÇÃO PRINCIPAL: {AGENTE_RELATORIOS.prompt}\n"
             "REGRAS: não converta ausência em zero; cite valores e fontes recebidos; "
             "não apresente referências públicas como resultados calculados; exponha "
             "conflitos, riscos e limites do dataset. Um alvo ou impacto financeiro "

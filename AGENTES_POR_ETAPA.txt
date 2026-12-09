@@ -4,8 +4,9 @@ LISTA DE AGENTES POR ETAPA — OLIST MULTIAGENTE
 FINALIDADE
 ----------
 Este arquivo mostra quem inicia, quem coordena e quais agentes participam de cada
-etapa do fluxo. O Copiloto Executivo escolhe os especialistas conforme a pergunta;
-portanto, nem todos rodam em toda análise.
+etapa do fluxo. O projeto tem sete papéis de agente: cinco especialistas, o
+Copiloto Executivo e o Agente de Relatórios. O supervisor escolhe os especialistas
+conforme a pergunta; portanto, nem todos rodam em toda análise.
 
 
 FLUXO GERAL
@@ -49,10 +50,11 @@ FLUXO GERAL
    - Copiloto do Vendedor: depende de Voz do Cliente e Logística Preditiva.
    Os especialistas que estiverem prontos na mesma camada podem rodar em paralelo.
 
-7. SÍNTESE EXECUTIVA
-   Inicia novamente: Copiloto Executivo.
+7. GERAÇÃO DO RELATÓRIO
+   Inicia: Agente de Relatórios Executivos.
    Recebe indicadores agregados e os pareceres dos especialistas executados. Produz
-   um briefing com evidências, recomendações, riscos e lacunas.
+   um briefing estruturado com evidências, recomendações, riscos e lacunas.
+   O formato atual é terminal ou JSON; ainda não gera um documento Word de 10–20 páginas.
 
 8. EXIBIÇÃO E REVISÃO
    Coordena a exibição: main.py.
@@ -65,8 +67,13 @@ AGENTES E RESPONSABILIDADES
 ---------------------------
 
 Copiloto Executivo / Supervisor
-  Planeja quais especialistas chamar e sintetiza os resultados. Participa do início
-  do planejamento e do fechamento de toda análise.
+  Planeja quais especialistas chamar e justifica a seleção. Participa do início de
+  toda análise; não redige o relatório final.
+
+Agente de Relatórios Executivos
+  Recebe indicadores agregados e pareceres dos especialistas. Redige o briefing
+  final com evidências, recomendações, limitações e decisões pendentes. É chamado
+  após os especialistas em toda análise e exige revisão humana.
 
 Voz do Cliente
   Identifica temas nos comentários e avaliações. É especialista de primeira camada;
@@ -103,12 +110,15 @@ Automação de processos          Atendimento, Logística, Retenção
 Apoio à tomada de decisão       Copiloto Executivo e especialistas relevantes
 Escalabilidade operacional      Atendimento, Logística, Retenção, Copiloto do Vendedor
 
+Em todos os desafios, o Agente de Relatórios Executivos também gera o briefing final.
+
 PRÉ-REQUISITOS AUTOMÁTICOS NAS PERGUNTAS ACIMA
 ----------------------------------------------
 Copiloto do Vendedor acrescenta Voz do Cliente e Logística quando esses papéis ainda
 não foram selecionados. Retenção acrescenta Voz do Cliente e Logística. Atendimento
-acrescenta Logística. O Copiloto Executivo participa sempre do planejamento e da
-síntese, mesmo que não apareça na lista de especialistas principais do desafio.
+acrescenta Logística. O Copiloto Executivo participa sempre do planejamento. O
+Agente de Relatórios participa sempre da geração do briefing final, mesmo que não
+apareçam na lista de especialistas principais do desafio.
 
 
 POR QUE O FLUXO FOI IMPLEMENTADO ASSIM
@@ -116,7 +126,7 @@ POR QUE O FLUXO FOI IMPLEMENTADO ASSIM
 
 - Os oito desafios compartilham problemas de experiência, entrega, avaliação,
   atendimento e retenção. Cinco especialistas reutilizáveis cobrem esses domínios;
-  o Copiloto Executivo faz a coordenação e a síntese.
+  o Copiloto Executivo planeja e o Agente de Relatórios sintetiza.
 - Indicadores locais vêm antes da interpretação do modelo para manter uma linha de
   base repetível e separar cálculo de opinião.
 - Dependências explícitas preservam a ordem lógica dos repasses: Atendimento usa
@@ -136,4 +146,5 @@ ONDE ESTÁ IMPLEMENTADO
 - main.py: entrada da pergunta e exibição do resultado.
 - olist_analytics.py: validação das tabelas e cálculo dos indicadores.
 - olist_agents.py: seleção, dependências, contextos e execução dos agentes.
+- AGENTE_RELATORIOS em olist_agents.py: geração do briefing estruturado final.
 - GUIA_USUARIO_INICIANTE.md: instruções de uso em linguagem simples.

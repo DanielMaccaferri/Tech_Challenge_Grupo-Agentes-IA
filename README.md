@@ -18,11 +18,13 @@ pedidos.
 
 ## Mapa de agentes
 
-O portfólio tem cinco especialistas e um Copiloto Executivo que atua como supervisor
-e sintetizador. O mapa completo (objetivo, problema, usuários, benefício, KPI,
-meta de 12 meses, autonomia, risco e mitigação) está declarado em `olist_agents.py`
-e pode ser exibido com `--listar-agentes`. Metas quantitativas são definidas após
-baseline e validação, não inventadas sem dados.
+O fluxo executa sete papéis de agente: cinco especialistas, o Copiloto Executivo
+(planejamento) e o Agente de Relatórios Executivos (síntese final). Assim, há mais de
+três agentes distintos; o supervisor seleciona os especialistas pertinentes e o
+agente de relatórios é chamado ao final de toda análise. O mapa completo (objetivo,
+problema, usuários, benefício, KPI, meta de 12 meses, autonomia, risco e mitigação)
+está em `olist_agents.py` e pode ser exibido com `--listar-agentes`. Metas
+quantitativas são definidas após baseline e validação, não inventadas sem dados.
 
 | Agente | Responsabilidade | KPI observado/proposto | Autonomia |
 | --- | --- | --- | --- |
@@ -31,13 +33,20 @@ baseline e validação, não inventadas sem dados.
 | Logística Preditiva | Sinalizar atrasos com datas e histórico de rota fornecido | % de atraso; avisos antes da reclamação | Sugere |
 | Retenção | Identificar sinais de recompra e propor recuperação/reengajamento | Recompra em 180 dias por coorte elegível | Aprovação humana |
 | Copiloto do Vendedor | Criar boletim de coaching com comparação de categoria | Vendedores abaixo do padrão; tempo de postagem | Sugere |
-| Copiloto Executivo / Orquestrador | Selecionar especialistas, consolidar evidências e expor decisão | Tempo até decisão; uso semanal do briefing | Sugere |
+| Copiloto Executivo / Orquestrador | Selecionar especialistas e justificar o plano | Especialistas relevantes por pergunta | Sugere |
+| Agente de Relatórios Executivos | Consolidar indicadores e pareceres em briefing estruturado | Fontes citadas e decisões revisadas | Sugere; revisão humana |
 
 O agente não atribui churn com janela insuficiente, não recomenda contato sem
 consentimento/oferta aprovada, não compara vendedores com menos de 30 pedidos e não
 atribui atraso a vendedor ou transportadora sem evidência.
 
+O Agente de Relatórios gera um briefing estruturado para terminal ou JSON. Ainda não
+formata nem exporta um documento Word de 10–20 páginas.
+
 ## Cobertura dos oito desafios
+
+Em cada desafio, além dos especialistas indicados, o Copiloto Executivo planeja a
+análise e o Agente de Relatórios Executivos gera o briefing final.
 
 | Desafio do guia | Agentes principais |
 | --- | --- |
@@ -64,16 +73,18 @@ flowchart TD
     W1L --> W2A[Atendimento]
     W1 --> W2B[Copiloto do Vendedor]
     W1L --> W2B
-    W1 --> E[Briefing Executivo com fontes]
-    W1L --> E
-    W2 --> E
-    W2A --> E
-    W2B --> E
+    W1 --> R[Agente de Relatórios Executivos]
+    W1L --> R
+    W2 --> R
+    W2A --> R
+    W2B --> R
+    P --> R
+    R --> E[Briefing estruturado: terminal ou JSON]
     E --> H[Revisão humana]
     D[(customers, orders, order_items, payments,<br/>order_reviews, products, sellers, geolocation)] --> P
     D --> S
     G[Governança: dados mínimos, amostra,<br/>LGPD, limites de autonomia] -.-> V
-    G -.-> E
+    G -.-> R
 ```
 
 Versão Mermaid separada para visualizar ou reutilizar o mapa:
@@ -81,9 +92,10 @@ Versão Mermaid separada para visualizar ou reutilizar o mapa:
 
 Fluxo de execução: validar entrada → calcular indicadores localmente → planejar →
 expandir dependências → executar especialistas independentes em paralelo por camada
-→ sintetizar → revisão humana. Atendimento recebe sinais de Logística; Retenção e
-Copiloto do Vendedor recebem pareceres de Voz do Cliente e Logística. A síntese recebe
-os pareceres e indicadores agregados, não a base bruta completa.
+→ gerar briefing com o Agente de Relatórios → revisão humana. Atendimento recebe
+sinais de Logística; Retenção e Copiloto do Vendedor recebem pareceres de Voz do
+Cliente e Logística. O agente de relatórios recebe os pareceres e indicadores
+agregados, não a base bruta completa.
 
 O motivo de cada etapa, o que o usuário precisa fornecer e como interpretar os
 resultados estão descritos no [`GUIA_USUARIO_INICIANTE.md`](GUIA_USUARIO_INICIANTE.md).

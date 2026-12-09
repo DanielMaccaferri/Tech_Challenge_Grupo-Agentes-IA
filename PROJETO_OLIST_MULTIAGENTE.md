@@ -22,8 +22,8 @@ resultados com equipes humanas.
 
 ## 2. Mapa de agentes
 
-O sistema combina cinco especialistas com um Copiloto Executivo, que planeja o fluxo
-e sintetiza os resultados.
+O fluxo executa cinco especialistas, um Copiloto Executivo que planeja a análise e
+um Agente de Relatórios Executivos que produz a síntese final: sete papéis distintos.
 
 | Agente | Função | Indicadores | Autonomia |
 | --- | --- | --- | --- |
@@ -32,7 +32,8 @@ e sintetiza os resultados.
 | Logística Preditiva | Sinaliza atrasos usando datas e histórico fornecidos. | Percentual de atrasos e avisos antes de reclamações. | Sugere. |
 | Retenção | Identifica sinais de recompra e prepara propostas de reengajamento. | Recompra em 180 dias por coorte elegível. | Exige aprovação humana. |
 | Copiloto do Vendedor | Prepara orientação de desempenho baseada em comparações elegíveis. | Vendedores abaixo do padrão e tempo de postagem. | Sugere. |
-| Copiloto Executivo | Seleciona especialistas, consolida evidências e expõe decisões pendentes. | Tempo até decisão e uso do briefing. | Sugere; decisão final humana. |
+| Copiloto Executivo | Seleciona especialistas e justifica o plano. | Especialistas relevantes por pergunta. | Sugere. |
+| Agente de Relatórios Executivos | Consolida indicadores e pareceres em briefing estruturado. | Fontes citadas e decisões revisadas. | Sugere; revisão humana. |
 
 Metas quantitativas de 12 meses ficam condicionadas à linha de base, à qualidade dos
 dados e à validação do piloto. O sistema não deve inventar metas sem evidências.
@@ -50,6 +51,8 @@ dados e à validação do piloto. O sistema não deve inventar metas sem evidên
 | Apoio à tomada de decisão | Copiloto Executivo e especialistas relevantes |
 | Escalabilidade operacional | Atendimento, Logística Preditiva, Retenção e Copiloto do Vendedor |
 
+Em todos os desafios, o Agente de Relatórios Executivos gera o briefing final.
+
 ## 4. Arquitetura conceitual
 
 ```mermaid
@@ -64,15 +67,17 @@ flowchart TD
     W1L --> W2A[Atendimento]
     W1 --> W2B[Copiloto do Vendedor]
     W1L --> W2B
-    W1 --> E[Síntese executiva com evidências]
-    W1L --> E
-    W2 --> E
-    W2A --> E
-    W2B --> E
+    W1 --> R[Agente de Relatórios Executivos]
+    W1L --> R
+    W2 --> R
+    W2A --> R
+    W2B --> R
+    P --> R
+    R --> E[Briefing estruturado: terminal ou JSON]
     E --> H[Revisão humana]
     D[(Tabelas Olist fornecidas)] --> P
     G[Governança: dados mínimos, privacidade e limites] -.-> V
-    G -.-> E
+    G -.-> R
 ```
 
 ### Fluxo de execução
@@ -83,12 +88,13 @@ flowchart TD
 4. Expandir dependências necessárias entre agentes.
 5. Executar especialistas independentes em paralelo por camada.
 6. Passar somente contexto autorizado e pareceres relevantes entre agentes.
-7. Sintetizar evidências, limitações e decisões pendentes.
+7. Pedir ao Agente de Relatórios o briefing estruturado com evidências, limitações e decisões pendentes.
 8. Submeter recomendações e minutas à revisão humana.
 
 Atendimento pode receber um parecer logístico. Retenção e Copiloto do Vendedor podem
-receber contexto de Voz do Cliente e Logística. A síntese executiva recebe indicadores
-e pareceres, em vez de encaminhar toda a base bruta.
+receber contexto de Voz do Cliente e Logística. O Agente de Relatórios recebe
+indicadores agregados e pareceres, em vez de encaminhar toda a base bruta. O protótipo
+gera saída em terminal ou JSON e ainda não exporta um documento Word de 10–20 páginas.
 
 ## 5. Prompts e formato das respostas
 

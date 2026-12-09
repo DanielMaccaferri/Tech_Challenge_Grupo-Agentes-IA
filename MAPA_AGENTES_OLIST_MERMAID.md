@@ -36,18 +36,19 @@ flowchart TD
     VC -.->|dependência| CV
     LP -.->|dependência| CV
 
-    VC --> S["Copiloto Executivo<br/>sintetiza evidências e lacunas"]
-    LP --> S
-    AT --> S
-    RT --> S
-    CV --> S
-    P --> S
+    VC --> R["Agente de Relatórios Executivos<br/>sintetiza evidências e lacunas"]
+    LP --> R
+    AT --> R
+    RT --> R
+    CV --> R
+    P --> R
 
-    S --> O["Briefing<br/>terminal ou JSON"]
+    R --> O["Briefing estruturado<br/>terminal ou JSON"]
     O --> H["Revisão humana<br/>antes de qualquer ação externa"]
 
     G["Governança<br/>dados mínimos · amostragem<br/>consentimento · limites de autonomia"] -.-> V
     G -.-> F
+    G -.-> R
     G -.-> H
 ```
 
@@ -59,8 +60,11 @@ flowchart TD
   Logística Preditiva.
 - O contexto é filtrado antes de cada especialista; os handoffs contêm pareceres
   relevantes, não a base completa.
+- O Copiloto Executivo planeja a seleção; o Agente de Relatórios recebe os resultados
+  e gera o briefing final em toda análise.
 - A saída é um briefing ou JSON. O protótipo não envia mensagens nem altera dados
-  da Olist; minutas e recomendações permanecem sujeitas à revisão humana.
+  da Olist; minutas e recomendações permanecem sujeitas à revisão humana. A exportação
+  para Word de 10–20 páginas ainda não está implementada.
 
 Os perfis, prompts e dependências estão definidos em
 [`olist_agents.py`](olist_agents.py); o fluxo geral e os limites estão documentados
