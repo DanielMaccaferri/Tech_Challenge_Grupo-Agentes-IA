@@ -1,3 +1,10 @@
+"""Papéis, dados autorizados e fluxo de decisão do caso Olist.
+
+O módulo transforma a pergunta de negócio em um plano de especialistas, prepara
+contextos limitados, executa análises em etapas e devolve uma síntese estruturada.
+As regras de elegibilidade ficam no código para que o modelo não possa ignorá-las.
+"""
+
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -34,6 +41,12 @@ LIMITE_AMOSTRA_REVIEWS = 250
 
 @dataclass(frozen=True)
 class AgentSpec:
+    """Ficha de negócio e instruções de um agente, mantidas em um único lugar.
+
+    Centralizar esses campos facilita explicar cada papel, medir seu KPI e rastrear
+    como ele atende aos desafios do Tech Challenge.
+    """
+
     id: AgenteId
     nome: str
     objetivo: str
@@ -237,13 +250,19 @@ CauseReview = Literal[
 ]
 
 
+# Os schemas tornam a resposta do modelo previsível para a equipe: cada papel
+# entrega campos consistentes, e limites evitam saídas sem formato utilizável.
 class ClassificacaoReview(BaseModel):
+    """Classificação curta de um comentário de avaliação."""
+
     order_id: str | None = None
     causas: list[CauseReview] = Field(min_length=1, max_length=2)
     trecho_chave: str
 
 
 class AlertaAtraso(BaseModel):
+    """Alerta com pedido, evidência, nível de risco e ação sugerida."""
+
     order_id: str
     risco: Literal["alto", "medio", "baixo"]
     evidencia: str
@@ -251,6 +270,8 @@ class AlertaAtraso(BaseModel):
 
 
 class ParecerAgente(BaseModel):
+    """Contrato comum dos especialistas e campos específicos de cada papel."""
+
     conclusao: str
     evidencias: list[str] = Field(default_factory=list)
     fontes: list[str] = Field(default_factory=list)
@@ -274,6 +295,8 @@ class ParecerAgente(BaseModel):
 
 
 class MancheteExecutiva(BaseModel):
+    """Fato executivo que deve apontar o indicador e a fonte observada."""
+
     titulo: str
     indicador: str | None = None
     valor_observado: str | None = None
@@ -282,12 +305,16 @@ class MancheteExecutiva(BaseModel):
 
 
 class OpcaoDecisao(BaseModel):
+    """Alternativa para uma decisão humana, com prós e contras explícitos."""
+
     opcao: str
     pros: list[str] = Field(default_factory=list)
     contras: list[str] = Field(default_factory=list)
 
 
 class RespostaExecutiva(BaseModel):
+    """Formato final do briefing, com limites para manchetes e opções."""
+
     resumo_executivo: str
     manchetes: list[MancheteExecutiva] = Field(default_factory=list, max_length=3)
     o_que_piorou: list[str] = Field(default_factory=list)
@@ -299,11 +326,15 @@ class RespostaExecutiva(BaseModel):
 
 
 class PlanoDoSupervisor(BaseModel):
+    """Seleção de especialistas feita a partir da pergunta e dos indicadores."""
+
     agentes: list[EspecialistaId] = Field(min_length=1)
     justificativa: str
 
 
 class PlanoDeExecucao(BaseModel):
+    """Plano auditável: escolhas originais, dependências e ordem de execução."""
+
     agentes_solicitados: list[EspecialistaId]
     agentes_executados: list[AgenteId]
     dependencias_ativadas: list[EspecialistaId]
@@ -312,6 +343,8 @@ class PlanoDeExecucao(BaseModel):
 
 
 class ResultadoExecucao(BaseModel):
+    """Pacote completo que permite exibir ou exportar uma análise."""
+
     pergunta: str
     plano: PlanoDeExecucao
     indicadores: dict[str, object]
@@ -320,6 +353,8 @@ class ResultadoExecucao(BaseModel):
 
 
 class AgentContext(TypedDict):
+    """Contexto mínimo enviado a um agente, incluindo fontes e handoffs."""
+
     tabelas: dict[str, object]
     contexto_adicional: dict[str, object]
     indicadores_agregados: dict[str, object]
@@ -328,6 +363,7 @@ class AgentContext(TypedDict):
 
 
 def _is_specialist_id(value: str) -> TypeGuard[EspecialistaId]:
+    """Impede que o supervisor invente um agente fora do portfólio aprovado."""
     return value in AGENTES_ESPECIALISTAS
 
 
@@ -346,7 +382,11 @@ def selecionar_agentes(agentes: list[str]) -> list[EspecialistaId]:
 
 
 def organizar_camadas(agentes: list[str]) -> list[list[EspecialistaId]]:
-    """Expande pré-requisitos e os agrupa em etapas sem ciclos."""
+    """Ativa dependências e agrupa agentes que podem trabalhar em paralelo.
+
+    Isso permite que, por exemplo, Atendimento receba o parecer de Logística antes
+    de redigir uma resposta, sem executar especialistas sem relação com a pergunta.
+    """
     solicitados = selecionar_agentes(agentes)
     necessarios: set[EspecialistaId] = set()
 
@@ -384,6 +424,7 @@ def organizar_camadas(agentes: list[str]) -> list[list[EspecialistaId]]:
 
 
 def _normalizar_registros(valor: object, tabela: str) -> list[dict[str, object]]:
+    """Converte objeto/lista JSON para linhas e informa claramente dados inválidos."""
     if valor is None:
         return []
     if isinstance(valor, dict):
@@ -394,6 +435,7 @@ def _normalizar_registros(valor: object, tabela: str) -> list[dict[str, object]]
 
 
 def _valor_id(valor: object) -> str | None:
+    """Padroniza identificadores para que filtros e junções sejam comparáveis."""
     if not isinstance(valor, (str, int)) or isinstance(valor, bool):
         return None
     texto = str(valor).strip()
@@ -403,7 +445,9 @@ def _valor_id(valor: object) -> str | None:
 def _indicadores_do_agente(
     indicadores: dict[str, object], agente_id: EspecialistaId
 ) -> dict[str, object]:
-    # Cada papel recebe apenas os agregados necessários à sua decisão.
+    """Entrega somente os indicadores relacionados ao trabalho do especialista."""
+    # Reduzir o contexto protege dados, diminui ruído e evita custo de tokens
+    # com métricas que não ajudam aquele agente a responder à pergunta.
     campos = {
         "voz_cliente": ("reviews", "logistica", "qualidade_dos_dados"),
         "atendimento": ("logistica", "automacao", "qualidade_dos_dados"),
@@ -427,7 +471,11 @@ def _indicadores_do_agente(
 def _restringir_pedidos(
     tabelas: dict[str, object], pedidos_alvo: set[str]
 ) -> None:
-    """Reduz tabelas relacionadas aos pedidos que serão realmente analisados."""
+    """Mantém apenas registros ligados aos pedidos-alvo.
+
+    O recorte melhora a relevância da análise e limita a exposição de dados pessoais
+    e operacionais que não são necessários para aquele caso.
+    """
     for tabela in ("orders", "order_items", "payments", "order_reviews"):
         if tabela in tabelas:
             registros = _normalizar_registros(tabelas[tabela], tabela)
@@ -475,7 +523,12 @@ def contexto_do_agente(
     indicadores: dict[str, object] | None = None,
     pareceres: dict[EspecialistaId, ParecerAgente] | None = None,
 ) -> AgentContext:
-    """Prepara dados mínimos, indicadores e handoffs para um especialista."""
+    """Prepara os dados que um especialista pode usar para responder com evidência.
+
+    A regra é específica por papel: reviews negativos são amostrados; atendimento,
+    retenção e vendedor precisam de um alvo; dependências recebem handoffs, não a
+    base inteira.
+    """
     agente = AGENTES_ESPECIALISTAS[agente_id]
     tabelas: dict[str, object] = {}
     amostragem: dict[str, object] | None = None
@@ -622,6 +675,8 @@ def contexto_do_agente(
             "minimo_exigido": 30,
         }
 
+    # Só os especialistas declarados como dependência podem fornecer handoff;
+    # isso explica a origem da recomendação e evita misturar análises sem relação.
     entradas_anteriores = {
         dependencia: pareceres[dependencia].model_dump()
         for dependencia in agente.dependencias
@@ -637,13 +692,20 @@ def contexto_do_agente(
 
 
 class OlistMultiAgent:
+    """Coordena o perfilamento, os especialistas e o briefing executivo."""
+
     def __init__(self, modelo: ChatOpenAI) -> None:
         self.modelo = modelo
 
     def analisar(
         self, pergunta: str, contexto: dict[str, object] | None = None
     ) -> ResultadoExecucao:
-        """Executa validação, perfilamento, plano, especialistas e síntese."""
+        """Executa a jornada completa de uma pergunta de negócio.
+
+        Cada etapa tem um motivo para o Tech Challenge: medir antes de interpretar,
+        escolher os especialistas certos, aplicar dependências e encerrar com uma
+        síntese rastreável que continua sujeita à revisão humana.
+        """
         pergunta = pergunta.strip()
         if not pergunta:
             raise ValueError("A pergunta não pode estar vazia.")
@@ -705,6 +767,9 @@ class OlistMultiAgent:
     def _planejar(
         self, pergunta: str, indicadores: dict[str, object]
     ) -> PlanoDoSupervisor:
+        """Seleciona os papéis pertinentes em vez de chamar todo o portfólio."""
+        # A seleção mantém a análise focada na dor apresentada e evita enviar
+        # contexto ou fazer chamadas de modelo para agentes irrelevantes.
         mapa = {
             desafio: list(agentes)
             for desafio, agentes in MAPA_DESAFIOS.items()
@@ -751,6 +816,7 @@ class OlistMultiAgent:
         indicadores: dict[str, object],
         pareceres_anteriores: dict[EspecialistaId, ParecerAgente],
     ) -> ParecerAgente:
+        """Executa um especialista com entrada limitada e resposta estruturada."""
         agente = AGENTES_ESPECIALISTAS[agente_id]
         contexto_agente = contexto_do_agente(
             dados, agente_id, indicadores, pareceres_anteriores
@@ -763,8 +829,8 @@ class OlistMultiAgent:
                 "campos não necessários antes de enviar."
             )
 
-        # Os campos a/b/c/d seguem o template do guia: objetivo, contexto,
-        # instrução principal e formato/resultado esperado.
+        # Os campos a/b/c/d seguem o template do guia para que o modelo saiba
+        # por que está atuando, quais dados pode usar e como devolver evidências.
         instrucao = (
             f"PAPEL: {agente.nome}.\n"
             f"a) OBJETIVO: {agente.objetivo}\n"
@@ -793,7 +859,7 @@ class OlistMultiAgent:
             ]
         )
         # Regras de autonomia e elegibilidade também são aplicadas no código:
-        # o modelo não pode contornar ausência de consentimento, alvo ou amostra.
+        # instruções ao modelo, sozinhas, não garantem consentimento ou amostra.
         atualizacoes: dict[str, object] = {
             "amostragem_reviews": contexto_agente["amostragem_reviews"],
             "requer_revisao_humana": True,
@@ -848,6 +914,7 @@ class OlistMultiAgent:
         indicadores: dict[str, object],
         pareceres: dict[EspecialistaId, ParecerAgente],
     ) -> RespostaExecutiva:
+        """Consolida resultados sem reabrir os dados brutos para o supervisor."""
         fontes = {
             agente_id: {
                 "nome": AGENTES_ESPECIALISTAS[agente_id].nome,

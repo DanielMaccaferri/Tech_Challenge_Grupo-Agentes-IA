@@ -1,3 +1,10 @@
+"""Indicadores locais para o Tech Challenge, calculados sem pedir ao modelo.
+
+Esta separação dá uma linha de base reproduzível antes da interpretação dos agentes:
+se a tabela ou o campo não foi informado, o resultado fica indisponível em vez de
+parecer um zero real.
+"""
+
 from collections import defaultdict
 from datetime import datetime, timezone
 from math import isfinite
@@ -7,6 +14,8 @@ from typing import TypeGuard
 
 Record = dict[str, object]
 
+# Estas oito tabelas são as fontes do caso; a ausência de uma fonte é reportada
+# explicitamente para a diretoria não confundir falta de dado com bom resultado.
 TABELAS_OLIST = (
     "customers",
     "orders",
@@ -20,6 +29,7 @@ TABELAS_OLIST = (
 
 
 def _is_record(value: object) -> TypeGuard[Record]:
+    """Reconhece objetos JSON com nomes de campo textuais."""
     return isinstance(value, dict) and all(isinstance(key, str) for key in value)
 
 
@@ -65,6 +75,7 @@ def _data_hora(valor: object) -> datetime | None:
 
 
 def _numero(valor: object) -> float | None:
+    """Lê números comuns de JSON/planilha e rejeita valores que distorceriam KPIs."""
     if isinstance(valor, bool) or valor is None:
         return None
     try:
@@ -75,6 +86,7 @@ def _numero(valor: object) -> float | None:
 
 
 def _id(valor: object) -> str | None:
+    """Aceita somente identificadores textuais ou inteiros, sem valores vazios."""
     if not isinstance(valor, (str, int)) or isinstance(valor, bool):
         return None
     texto = str(valor).strip()
@@ -167,7 +179,11 @@ def amostrar_reviews_negativos(
 
 
 def _calcular_cenarios_recompra(contexto: dict[str, object]) -> dict[str, object] | None:
-    """Calcula cenários somente quando premissas explícitas são fornecidas."""
+    """Calcula cenários somente com premissas explícitas aprovadas pelo usuário.
+
+    O Tech Challenge pede um business case, mas não fornece ticket, uplift ou base
+    anual suficientes para inventar uma projeção.
+    """
     premissas = contexto.get("premissas_business_case")
     if premissas is None:
         return None
@@ -206,7 +222,11 @@ def _calcular_cenarios_recompra(contexto: dict[str, object]) -> dict[str, object
 
 
 def calcular_indicadores(contexto: dict[str, object]) -> dict[str, object]:
-    """Calcula somente KPIs reproduzíveis com os registros efetivamente fornecidos."""
+    """Calcula linhas de base reproduzíveis a partir das tabelas recebidas.
+
+    A função conecta os temas de logística, avaliações, recompra e escala do caso
+    Olist, mas mantém associação como descrição e não afirma causalidade.
+    """
     dados: dict[str, list[Record] | None] = {
         tabela: _registros(contexto, tabela) for tabela in TABELAS_OLIST
     }
@@ -224,6 +244,8 @@ def calcular_indicadores(contexto: dict[str, object]) -> dict[str, object]:
         ),
         "tabelas_ausentes": ausentes,
     }
+    # Esses avisos acompanham os resultados porque o histórico Olist é limitado e
+    # não contém custos nem contatos; sem o contexto, KPIs podem ser mal interpretados.
     alertas_qualidade = [
         "O guia descreve o dataset Olist como histórico de 2016 a 2018; valide o "
         "período real carregado antes de comparar tendências.",
@@ -271,6 +293,7 @@ def calcular_indicadores(contexto: dict[str, object]) -> dict[str, object]:
         }
 
     # Atraso é calculado apenas para pedidos entregues com as duas datas presentes.
+    # Assim, pedidos em trânsito ou sem datas não viram atrasos presumidos.
     pedidos_atrasados: set[str] = set()
     pedidos_cancelados: set[str] = set()
     situacao_entrega_por_pedido: dict[str, str] = {}
@@ -408,6 +431,7 @@ def calcular_indicadores(contexto: dict[str, object]) -> dict[str, object]:
             )
 
     # Recompra usa customer_unique_id, pois customer_id muda entre pedidos.
+    # Essa chave liga pedidos do mesmo consumidor sem confundir cadastros distintos.
     if pedidos is None or clientes is None:
         indicadores["retencao"] = None
     else:
