@@ -162,6 +162,18 @@ de pedidos com sinais de problema é uma proxy, não a quantidade real de contat
 atendimento. Cenários financeiros só aparecem com premissas explícitas e representam
 receita bruta, não lucro ou ROI.
 
+## Como rodar os testes do Olist
+
+Na pasta do projeto, execute:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v test_olist_agents test_olist_analytics
+```
+
+Esse comando testa o orquestrador e os indicadores sem chamar a API. Embora
+`python -m unittest -v` também funcione, o comando acima seleciona somente os testes
+do Olist e evita executar demonstrações de outros agentes.
+
 ## Dúvidas comuns
 
 | Mensagem ou situação | O que verificar |
