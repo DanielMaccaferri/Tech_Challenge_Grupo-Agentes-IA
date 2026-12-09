@@ -51,6 +51,9 @@ chamadas pelo fluxo principal Olist.
 
 ## Quem inicia e coordena cada etapa
 
+Para uma versão em texto simples, fácil de consultar ou compartilhar, abra
+[`AGENTES_POR_ETAPA.txt`](AGENTES_POR_ETAPA.txt).
+
 | Etapa | Quem inicia ou coordena | O que acontece |
 | --- | --- | --- |
 | Pergunta e envio dos dados | Você | Informa a necessidade em linguagem simples e seleciona o JSON de contexto. |

@@ -6,6 +6,9 @@ Siga o [`GUIA_USUARIO_INICIANTE.md`](GUIA_USUARIO_INICIANTE.md) para consultar o
 agentes, preparar um contexto JSON e executar uma pergunta pelo PowerShell. Este
 protótipo ainda não possui uma interface gráfica.
 
+Para ver quem participa de cada etapa em texto simples, consulte
+[`AGENTES_POR_ETAPA.txt`](AGENTES_POR_ETAPA.txt).
+
 ## Tese executiva
 
 **Na Olist, a entrega influencia a avaliação, e a avaliação pode influenciar a

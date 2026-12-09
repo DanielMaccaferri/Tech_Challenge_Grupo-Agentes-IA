@@ -1,0 +1,139 @@
+LISTA DE AGENTES POR ETAPA — OLIST MULTIAGENTE
+================================================
+
+FINALIDADE
+----------
+Este arquivo mostra quem inicia, quem coordena e quais agentes participam de cada
+etapa do fluxo. O Copiloto Executivo escolhe os especialistas conforme a pergunta;
+portanto, nem todos rodam em toda análise.
+
+
+FLUXO GERAL
+-----------
+
+1. PERGUNTA E DADOS
+   Inicia: usuário.
+   Componente: main.py.
+   O usuário escreve a pergunta e fornece, se disponível, um arquivo JSON com dados
+   Olist. Nesta etapa não há agente especialista.
+
+2. VALIDAÇÃO E INDICADORES
+   Coordena: main.py e OlistMultiAgent.
+   Componente de métricas: calcular_indicadores, em olist_analytics.py.
+   Os registros são validados e os indicadores reproduzíveis são calculados antes
+   de chamar o supervisor. Não há agente de IA nesta etapa. Isso cria uma linha de
+   base verificável e evita pedir ao modelo que invente números.
+
+3. PLANEJAMENTO
+   Inicia: Copiloto Executivo / Supervisor.
+   Ele recebe a pergunta, os indicadores agregados e o mapa dos oito desafios.
+   Escolhe os especialistas relevantes e explica a seleção. O próprio código valida
+   os nomes escolhidos antes de continuar.
+
+4. RESOLUÇÃO DE DEPENDÊNCIAS
+   Coordena: OlistMultiAgent, usando organizar_camadas em olist_agents.py.
+   O código acrescenta automaticamente os pré-requisitos dos agentes escolhidos e
+   organiza a execução em camadas. Esta coordenação é determinística; não é uma ação
+   autônoma de outro agente.
+
+5. CAMADA 1 — ESPECIALISTAS SEM PRÉ-REQUISITOS
+   Podem começar em paralelo, se o supervisor os selecionar:
+   - Voz do Cliente: analisa uma amostra de avaliações negativas.
+   - Logística Preditiva: examina pedidos e sinais de atraso.
+   Eles não dependem dos pareceres uns dos outros.
+
+6. CAMADA 2 — ESPECIALISTAS COM PRÉ-REQUISITOS
+   O orquestrador aguarda os pareceres necessários antes de iniciar:
+   - Atendimento: depende de Logística Preditiva.
+   - Retenção: depende de Voz do Cliente e Logística Preditiva.
+   - Copiloto do Vendedor: depende de Voz do Cliente e Logística Preditiva.
+   Os especialistas que estiverem prontos na mesma camada podem rodar em paralelo.
+
+7. SÍNTESE EXECUTIVA
+   Inicia novamente: Copiloto Executivo.
+   Recebe indicadores agregados e os pareceres dos especialistas executados. Produz
+   um briefing com evidências, recomendações, riscos e lacunas.
+
+8. EXIBIÇÃO E REVISÃO
+   Coordena a exibição: main.py.
+   O resultado aparece no terminal ou como JSON. Uma pessoa deve revisar minutas e
+   recomendações antes de qualquer ação externa. O protótipo não envia mensagens,
+   não cria campanhas e não altera pedidos.
+
+
+AGENTES E RESPONSABILIDADES
+---------------------------
+
+Copiloto Executivo / Supervisor
+  Planeja quais especialistas chamar e sintetiza os resultados. Participa do início
+  do planejamento e do fechamento de toda análise.
+
+Voz do Cliente
+  Identifica temas nos comentários e avaliações. É especialista de primeira camada;
+  usa amostra reproduzível e não extrapola seus resultados para toda a base.
+
+Logística Preditiva
+  Examina sinais e datas de entrega para recomendar acompanhamento. É especialista
+  de primeira camada; não atribui culpa sem evidência.
+
+Atendimento
+  Prepara uma minuta de resposta contextualizada. Só entra após o parecer logístico
+  e precisa de order_id. A mensagem não é enviada pelo sistema.
+
+Retenção
+  Analisa sinais de recompra e pode preparar uma minuta de reengajamento. Só entra
+  após os pareceres de Voz do Cliente e Logística; exige identificador de cliente e
+  consentimento explícito para preparar a mensagem.
+
+Copiloto do Vendedor
+  Prepara sugestões de coaching. Só entra após Voz do Cliente e Logística. A
+  comparação individual exige pelo menos 30 pedidos do vendedor.
+
+
+AGENTES PRINCIPAIS POR DESAFIO DO TECH CHALLENGE
+------------------------------------------------
+
+Desafio                         Agentes principais
+Experiência do cliente          Voz do Cliente, Atendimento, Logística
+Eficiência logística            Logística, Copiloto do Vendedor
+Retenção e fidelização          Retenção, Voz do Cliente, Logística
+Análise de avaliações           Voz do Cliente
+Eficiência operacional          Copiloto do Vendedor, Atendimento, Logística
+Automação de processos          Atendimento, Logística, Retenção
+Apoio à tomada de decisão       Copiloto Executivo e especialistas relevantes
+Escalabilidade operacional      Atendimento, Logística, Retenção, Copiloto do Vendedor
+
+PRÉ-REQUISITOS AUTOMÁTICOS NAS PERGUNTAS ACIMA
+----------------------------------------------
+Copiloto do Vendedor acrescenta Voz do Cliente e Logística quando esses papéis ainda
+não foram selecionados. Retenção acrescenta Voz do Cliente e Logística. Atendimento
+acrescenta Logística. O Copiloto Executivo participa sempre do planejamento e da
+síntese, mesmo que não apareça na lista de especialistas principais do desafio.
+
+
+POR QUE O FLUXO FOI IMPLEMENTADO ASSIM
+-------------------------------------
+
+- Os oito desafios compartilham problemas de experiência, entrega, avaliação,
+  atendimento e retenção. Cinco especialistas reutilizáveis cobrem esses domínios;
+  o Copiloto Executivo faz a coordenação e a síntese.
+- Indicadores locais vêm antes da interpretação do modelo para manter uma linha de
+  base repetível e separar cálculo de opinião.
+- Dependências explícitas preservam a ordem lógica dos repasses: Atendimento usa
+  evidência logística; Retenção e Vendedor podem aproveitar avaliações e logística.
+- Cada especialista recebe somente contexto permitido e relevante. Isso reduz ruído,
+  tamanho do prompt e exposição desnecessária de dados.
+- A revisão humana permanece necessária porque alertas e mensagens podem afetar
+  clientes, vendedores e decisões financeiras.
+- O histórico Olist não contém custos internos nem contatos reais de atendimento.
+  Associação entre atraso e nota não prova causalidade, e estimativas financeiras
+  dependem de premissas explícitas.
+
+
+ONDE ESTÁ IMPLEMENTADO
+----------------------
+
+- main.py: entrada da pergunta e exibição do resultado.
+- olist_analytics.py: validação das tabelas e cálculo dos indicadores.
+- olist_agents.py: seleção, dependências, contextos e execução dos agentes.
+- GUIA_USUARIO_INICIANTE.md: instruções de uso em linguagem simples.
